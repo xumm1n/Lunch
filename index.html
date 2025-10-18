@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>오늘의 KISH 급식</title>
+<style>
+:root {
+  --bg: #fffaf5;
+  --accent: #4e2a00;
+  --card: #fff3e0;
+  --peach: #ffd8b0;
+}
+body {
+  margin: 0;
+  font-family: 'Pretendard', 'Noto Sans KR', sans-serif;
+  background: var(--bg);
+  color: #333;
+}
+header {
+  background: var(--peach);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+h1 { margin:0; font-size:1.4rem; color: var(--accent); }
+#menuBtn {
+  font-size: 1.8rem; background:none; border:none;
+  color: var(--accent); cursor:pointer;
+}
+#sideMenu {
+  position: fixed; right: -250px; top: 0;
+  width: 250px; height: 100%;
+  background: #fde8cd; box-shadow: -4px 0 10px rgba(0,0,0,0.1);
+  transition: right 0.3s; z-index:10; padding-top:60px;
+}
+#sideMenu.show { right:0; }
+#sideMenu ul { list-style:none; padding:0; margin:0; }
+#sideMenu li { margin:20px; }
+#sideMenu a { text-decoration:none; color: var(--accent); font-weight:bold; cursor:pointer; }
+#closeMenu {
+  position:absolute; top:15px; right:15px;
+  font-size:1.5rem; cursor:pointer; background:none; border:none;
+}
+main { padding:20px; max-width:900px; margin:auto; }
+.section-title { font-size:1.2rem; color: var(--accent); margin:12px 0; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px,1fr)); gap:18px; }
+.card { background:var(--card); border-radius:14px; padding:14px; text-align:center;
+  box-shadow:0 3px 6px rgba(0,0,0,0.1); cursor:pointer; transition: transform 0.2s; }
+.card:hover { transform: translateY(-5px); }
+.card h3 { margin:0; color: var(--accent); }
+.card p { margin:6px 0 0; color:#555; }
+.modal-bg { position:fixed; inset:0; background:rgba(0,0,0,0.5);
+  display:none; align-items:center; justify-content:center; z-index:20; }
+.modal-bg.show { display:flex; }
+.modal {
+  background:white; border-radius:12px; padding:18px;
+  width:90%; max-width:820px; max-height:90vh; overflow-y:auto;
+}
+.modal-grid { display:flex; flex-direction:column; gap:12px; }
+@media(min-width:800px){ .modal-grid{ flex-direction:row; } }
+.left { flex:1; }
+.right { width:320px; }
+.meal-detail { background:#fff9f2; padding:10px; border-radius:8px; }
+.stars span { font-size:1.8rem; cursor:pointer; opacity:.4; }
+.stars span.active { opacity:1; color:#f5b642; }
+.palette { display:flex; gap:6px; margin:8px 0; }
+.palette button { width:26px; height:26px; border-radius:50%; border:2px solid #fff;
+  cursor:pointer; box-shadow:0 2px 4px rgba(0,0,0,0.1); }
+textarea { width:100%; border-radius:8px; border:1px solid #ccc; padding:8px; resize:vertical; }
+.btn { background:#f5c6a5; border:none; padding:8px 12px; border-radius:8px;
+  font-weight:bold; cursor:pointer; margin-right:6px; }
+.btn.cancel { background:#eee; }
+.stickies { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.sticky { padding:10px; border-radius:8px; min-width:110px; max-width:210px;
+  box-shadow:0 3px 6px rgba(0,0,0,0.1); font-size:0.9rem; }
+.sticky small { display:block; font-size:0.8rem; margin-top:4px; }
+
+#boardSection { padding:20px; max-width:900px; margin:auto; }
+.form-card { background:var(--card); padding:12px; border-radius:10px;
+  box-shadow:0 3px 6px rgba(0,0,0,0.1); }
+.form-card input, .form-card textarea, .form-card select {
+  width:100%; margin:6px 0; padding:8px; border-radius:6px; border:1px solid #ccc;
+}
+.board-grid { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+.hidden { display:none; }
+
+#confirmBox { position:fixed; left:50%; top:50%; transform:translate(-50%, -50%);
+  background:white; padding:20px; border-radius:12px; box-shadow:0 5px 15px rgba(0,0,0,0.3);
+  display:none; z-index:30; }
+#toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+  background:#222; color:white; padding:10px 14px; border-radius:8px; opacity:0;
+  transition: opacity 0.3s; }
+#toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>오늘의 KISH 급식</h1>
+  <button id="menuBtn">☰</button>
+</header>
+
+<nav id="sideMenu">
+  <button id="closeMenu">✕</button>
+  <ul>
+    <li><a id="menuMeals">이번 달 급식표 보기</a></li>
+    <li><a id="menuBoard">급식 희망사항</a></li>
+  </ul>
+</nav>
+
+<main id="mealSection">
+  <h2 class="section-title">🍛 중식 메뉴</h2>
+  <div id="lunchGrid" class="grid"></div>
+
+  <h2 class="section-title">🌙 석식 메뉴</h2>
+  <div id="dinnerGrid" class="grid"></div>
+</main>
+
+<section id="boardSection" class="hidden">
+  <h2>💭 급식 희망사항 게시판</h2>
+  <div class="form-card">
+    <select id="boardCategory">
+      <option value="메뉴 제안">🍜 메뉴 제안</option>
+      <option value="불편사항">😕 불편사항</option>
+      <option value="칭찬">😊 칭찬</option>
+    </select>
+    <div class="palette" id="boardPalette"></div>
+    <input id="boardTitle" placeholder="제목을 입력하세요"/>
+    <textarea id="boardContent" placeholder="내용을 입력하세요"></textarea>
+    <button id="submitBoard" class="btn">등록하기</button>
+  </div>
+  <div id="boardList" class="board-grid"></div>
+</section>
+
+<div id="modalBg" class="modal-bg">
+  <div class="modal">
+    <div class="modal-grid">
+      <div class="left">
+        <h2 id="mealDate"></h2>
+        <div id="mealDetails" class="meal-detail"></div>
+      </div>
+      <div class="right">
+        <div class="stars" id="stars"></div>
+        <div class="palette" id="reviewPalette"></div>
+        <textarea id="reviewText" placeholder="한줄평을 입력하세요"></textarea>
+        <button id="saveReview" class="btn">등록</button>
+        <button id="closeModal" class="btn cancel">취소</button>
+        <div id="reviews" class="stickies"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="confirmBox">
+  <p>✅ 성공적으로 입력하셨습니다!</p>
+  <button id="confirmOk" class="btn">확인</button>
+</div>
+<div id="toast"></div>
+
+<script>
+const paletteColors=['#fff59a','#ffd3a5','#c6f7d9','#ffd6e0','#d7f0ff','#ffe9b8','#fbe7c6'];
+
+const lunch={
+ "2025-10-20":{main:"삼선짜장면",side1:"깐풍기",side2:"깻잎단무지무침",soup:"미소된장국",dessert:"야쿠르트"},
+ "2025-10-21":{main:"상추대패삼겹비빔밥",side1:"계란찜",side2:"고구마맛탕",soup:"미니소고기우동",dessert:"과일"},
+ "2025-10-22":{main:"함박스테이크",side1:"볼어묵조림",side2:"청경채볶음",soup:"부대찌개",dessert:"초코쿠키"},
+ "2025-10-23":{main:"프라이드치킨",side1:"과일샐러드",side2:"고구마
